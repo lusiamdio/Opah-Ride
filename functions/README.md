@@ -23,8 +23,8 @@ firebase functions:secrets:set SMS_TOKEN_SECRET
 firebase functions:secrets:set RESEND_API_KEY
 
 # 2. Configure non-secret runtime values (SMS_GATEWAY_URL, SMS_SENDER_ID, RESEND_FROM_EMAIL)
-cp .env.example .env.gmp-demo-project-529671908
-# Edit .env.gmp-demo-project-529671908 with your real SMS provider endpoint and verified Resend sender domain.
+cp .env.example .env.opahride
+# Edit .env.opahride with your real SMS provider endpoint and verified Resend sender domain.
 
 # 3. Deploy functions (and ensure firestore.rules are deployed)
 npm run build

@@ -13,7 +13,7 @@ android {
   compileSdk { version = release(37) { minorApiLevel = 0 } }
 
   defaultConfig {
-    applicationId = "com.aistudio.opahride.luandx"
+    applicationId = "com.opahride.opahride"
     minSdk = 24
     targetSdk = 37
     versionCode = 1
@@ -24,7 +24,7 @@ android {
     buildConfigField(
       "String",
       "BACKEND_BASE_URL",
-      "\"https://europe-west2-gmp-demo-project-529671908.cloudfunctions.net\""
+      "\"https://europe-west2-opahride.cloudfunctions.net\""
     )
   }
 
