@@ -1,0 +1,36 @@
+<resources>
+    <string name="app_name">Opahride</string>
+    <string name="role_rider">Passageiro</string>
+    <string name="role_driver">Motorista</string>
+    <string name="login_headline">Mobilidade em Luanda, ao seu ritmo.</string>
+    <string name="login_subtitle">Entre com o seu número angolano para continuar.</string>
+    <string name="phone_label">Número de telemóvel</string>
+    <string name="pin_label">Código PIN (OTP)</string>
+    <string name="btn_send_otp">Enviar código OTP</string>
+    <string name="btn_verify_login">Entrar na Opahride</string>
+    <string name="nav_map">Mapa</string>
+    <string name="nav_ai">Oficina IA</string>
+    <string name="nav_trips">Viagens</string>
+    <string name="nav_earnings">Ganhos</string>
+    <string name="nav_profile">Perfil</string>
+    <string name="sos_label">SOS</string>
+    <string name="sos_title">Emergência Opahride</string>
+    <string name="maps_handoff">Abrir no Google Maps</string>
+    <string name="recenter_gps">Centrar no GPS</string>
+    <string name="where_to_hint">Para onde vamos hoje?</string>
+    <string name="pickup_hint">Local de recolha</string>
+    <string name="radar_title">Radar Luanda ao Vivo</string>
+    <string name="search_grounding">Pesquisa Google</string>
+    <string name="maps_grounding">Google Maps</string>
+    <string name="commission_note">Comissão transparente de 12%</string>
+    <string name="fatigue_control">Controlo de fadiga (4 horas)</string>
+    <string name="online_label">Online</string>
+    <string name="offline_label">Offline</string>
+    <string name="paragem_coberta">Paragem Coberta</string>
+    <string name="btn_accept">Aceitar</string>
+    <string name="btn_counter_offer">Contraproposta</string>
+    <string name="btn_request_ride">Pedir viagem</string>
+    <string name="btn_sign_out">Terminar sessão</string>
+    <string name="kyc_title">Checklist de Verificação (KYC)</string>
+    <string name="error_generic">Ocorreu um erro. Tente novamente.</string>
+</resources>

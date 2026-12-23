@@ -1,0 +1,6 @@
+{
+  "name": "Opahride",
+  "description": "Ride-hailing em Luanda, Angola com rastreamento Google Maps em tempo real, negociação em Kwanza (Kz), modos Passageiro e Motorista e Oficina IA com Gemini.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,278 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helper Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidRole(role) {
+      return role in ['PASSAGEIRO', 'MOTORISTA'];
+    }
+
+    function isValidPayment(pay) {
+      return pay in ['CARTEIRA', 'MULTICAIXA', 'DINHEIRO'];
+    }
+
+    function isValidRideStatus(status) {
+      return status in ['SEARCHING', 'ACCEPTED', 'ARRIVED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'];
+    }
+
+    function isValidMotion(motion) {
+      return motion in ['MOVING', 'TRAFFIC_STOPPED', 'PARKED'];
+    }
+
+    function isTerminalRideStatus(status) {
+      return status in ['COMPLETED', 'CANCELLED'];
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.userId == userId &&
+        isValidRole(data.role) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        (!('phone' in data) || (data.phone is string && data.phone.size() <= 30)) &&
+        (!('phoneVerified' in data) || data.phoneVerified is bool) &&
+        (!('verifiedPhone' in data) || (data.verifiedPhone is string && data.verifiedPhone.size() <= 30)) &&
+        (!('walletBalanceKz' in data) || (data.walletBalanceKz is int && data.walletBalanceKz >= 0 && data.walletBalanceKz <= 50000000)) &&
+        (!('completedKycIds' in data) || (data.completedKycIds is list && data.completedKycIds.size() <= 10 && (data.completedKycIds.size() == 0 || data.completedKycIds[0] is string))) &&
+        (!('kycStatusMap' in data) || data.kycStatusMap is map) &&
+        (!('fatigueControlEnabled' in data) || data.fatigueControlEnabled is bool) &&
+        (!('onlineMinutesToday' in data) || (data.onlineMinutesToday is int && data.onlineMinutesToday >= 0 && data.onlineMinutesToday <= 1440)) &&
+        (!('preferredPayment' in data) || isValidPayment(data.preferredPayment)) &&
+        (!('ratingAvg' in data) || (data.ratingAvg is number && data.ratingAvg >= 0 && data.ratingAvg <= 5)) &&
+        (!('tripCount' in data) || (data.tripCount is int && data.tripCount >= 0 && data.tripCount <= 1000000)) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidTripRecord(data, userId) {
+      return data.userId == userId &&
+        isValidRole(data.role) &&
+        data.tripRef is string && data.tripRef.size() >= 1 && data.tripRef.size() <= 40 &&
+        data.pickupName is string && data.pickupName.size() >= 1 && data.pickupName.size() <= 160 &&
+        data.destinationName is string && data.destinationName.size() >= 1 && data.destinationName.size() <= 160 &&
+        (!('categoryLabel' in data) || (data.categoryLabel is string && data.categoryLabel.size() <= 40)) &&
+        (!('paymentLabel' in data) || (data.paymentLabel is string && data.paymentLabel.size() <= 40)) &&
+        data.grossFareKz is int && data.grossFareKz >= 0 && data.grossFareKz <= 500000 &&
+        data.commissionKz is int && data.commissionKz >= 0 && data.commissionKz <= 500000 &&
+        data.netDriverKz is int && data.netDriverKz >= 0 && data.netDriverKz <= 500000 &&
+        (!('distanceKm' in data) || (data.distanceKm is number && data.distanceKm >= 0 && data.distanceKm <= 500)) &&
+        (!('durationMin' in data) || (data.durationMin is int && data.durationMin >= 0 && data.durationMin <= 1440)) &&
+        (!('counterpartyName' in data) || (data.counterpartyName is string && data.counterpartyName.size() <= 100)) &&
+        (!('vehicleInfo' in data) || (data.vehicleInfo is string && data.vehicleInfo.size() <= 120)) &&
+        (!('ratingStars' in data) || (data.ratingStars is int && data.ratingStars >= 1 && data.ratingStars <= 5)) &&
+        (!('reviewComment' in data) || (data.reviewComment is string && data.reviewComment.size() <= 300)) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSosIncident(data, userId) {
+      return data.userId == userId &&
+        isValidRole(data.role) &&
+        data.latitude is number && data.latitude >= -90 && data.latitude <= 90 &&
+        data.longitude is number && data.longitude >= -180 && data.longitude <= 180 &&
+        data.actionTaken is string && data.actionTaken.size() >= 1 && data.actionTaken.size() <= 120 &&
+        (!('tripRef' in data) || (data.tripRef is string && data.tripRef.size() <= 40)) &&
+        data.status == 'RECORDED' &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidRideDispatch(data) {
+      return data.riderUid is string && data.riderUid.size() >= 1 && data.riderUid.size() <= 128 &&
+        (!('driverUid' in data) || (data.driverUid is string && data.driverUid.size() <= 128)) &&
+        data.participantUids is list && data.participantUids.size() >= 1 && data.participantUids.size() <= 2 &&
+        data.participantUids[0] is string &&
+        data.riderFirstName is string && data.riderFirstName.size() >= 1 && data.riderFirstName.size() <= 60 &&
+        (!('driverFirstName' in data) || (data.driverFirstName is string && data.driverFirstName.size() <= 60)) &&
+        data.pickupName is string && data.pickupName.size() >= 1 && data.pickupName.size() <= 160 &&
+        data.destinationName is string && data.destinationName.size() >= 1 && data.destinationName.size() <= 160 &&
+        data.pickupLat is number && data.pickupLat >= -90 && data.pickupLat <= 90 &&
+        data.pickupLng is number && data.pickupLng >= -180 && data.pickupLng <= 180 &&
+        data.destLat is number && data.destLat >= -90 && data.destLat <= 90 &&
+        data.destLng is number && data.destLng >= -180 && data.destLng <= 180 &&
+        (!('driverLat' in data) || (data.driverLat is number && data.driverLat >= -90 && data.driverLat <= 90)) &&
+        (!('driverLng' in data) || (data.driverLng is number && data.driverLng >= -180 && data.driverLng <= 180)) &&
+        (!('driverSpeedKmh' in data) || (data.driverSpeedKmh is int && data.driverSpeedKmh >= 0 && data.driverSpeedKmh <= 250)) &&
+        (!('driverMotion' in data) || isValidMotion(data.driverMotion)) &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 30 &&
+        data.paymentMethod is string && data.paymentMethod.size() >= 1 && data.paymentMethod.size() <= 30 &&
+        data.offerFareKz is int && data.offerFareKz >= 200 && data.offerFareKz <= 200000 &&
+        isValidRideStatus(data.status) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidRideMessage(data) {
+      return data.senderUid == request.auth.uid &&
+        data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 60 &&
+        data.participantUids is list && data.participantUids.size() >= 1 && data.participantUids.size() <= 2 &&
+        request.auth.uid in data.participantUids &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 500 &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    // --- Collection: /otp_challenges/{userId} (Cloud Functions Admin SDK only) ---
+    match /otp_challenges/{userId} {
+      allow read, write: if false;
+    }
+
+    // --- Collection: /users/{userId} (PII strictly owner-only) ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) && isValidId(userId) &&
+        incoming().keys().hasAll(['userId', 'role', 'displayName', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly([
+          'userId', 'role', 'displayName', 'phone', 'walletBalanceKz',
+          'completedKycIds', 'kycStatusMap', 'fatigueControlEnabled',
+          'onlineMinutesToday', 'preferredPayment', 'ratingAvg', 'tripCount',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) && isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'role', 'displayName', 'phone', 'walletBalanceKz',
+          'completedKycIds', 'kycStatusMap', 'fatigueControlEnabled',
+          'onlineMinutesToday', 'preferredPayment', 'ratingAvg', 'tripCount',
+          'updatedAt'
+        ]);
+
+      allow delete: if false;
+
+      // Subcollection: /users/{userId}/trips/{tripId}
+      match /trips/{tripId} {
+        allow get: if isOwner(userId) && isValidId(tripId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) && isValidId(tripId) &&
+          incoming().keys().hasAll([
+            'userId', 'role', 'tripRef', 'pickupName', 'destinationName',
+            'grossFareKz', 'commissionKz', 'netDriverKz', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'role', 'tripRef', 'pickupName', 'destinationName',
+            'categoryLabel', 'paymentLabel', 'grossFareKz', 'commissionKz',
+            'netDriverKz', 'distanceKm', 'durationMin', 'counterpartyName',
+            'vehicleInfo', 'ratingStars', 'reviewComment', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidTripRecord(incoming(), userId);
+
+        allow update: if isOwner(userId) && isValidId(tripId) &&
+          isValidTripRecord(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['ratingStars', 'reviewComment', 'updatedAt']);
+
+        allow delete: if false;
+      }
+
+      // Subcollection: /users/{userId}/sos_incidents/{incidentId} (append-only)
+      match /sos_incidents/{incidentId} {
+        allow get: if isOwner(userId) && isValidId(incidentId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) && isValidId(incidentId) &&
+          incoming().keys().hasAll(['userId', 'role', 'latitude', 'longitude', 'actionTaken', 'status', 'createdAt']) &&
+          incoming().keys().hasOnly(['userId', 'role', 'latitude', 'longitude', 'actionTaken', 'tripRef', 'status', 'createdAt']) &&
+          isValidSosIncident(incoming(), userId);
+
+        allow update, delete: if false;
+      }
+    }
+
+    // --- Collection: /rides/{rideId} ---
+    match /rides/{rideId} {
+      allow get: if isSignedIn() && isValidId(rideId) && (
+        request.auth.uid in existing().participantUids ||
+        existing().status == 'SEARCHING'
+      );
+      allow list: if isSignedIn() && (
+        request.auth.uid in existing().participantUids ||
+        existing().status == 'SEARCHING'
+      );
+
+      allow create: if isSignedIn() && isValidId(rideId) &&
+        incoming().riderUid == request.auth.uid &&
+        request.auth.uid in incoming().participantUids &&
+        incoming().status == 'SEARCHING' &&
+        incoming().keys().hasAll([
+          'riderUid', 'participantUids', 'riderFirstName', 'pickupName',
+          'destinationName', 'pickupLat', 'pickupLng', 'destLat', 'destLng',
+          'category', 'paymentMethod', 'offerFareKz', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'riderUid', 'driverUid', 'participantUids', 'riderFirstName', 'driverFirstName',
+          'pickupName', 'destinationName', 'pickupLat', 'pickupLng', 'destLat', 'destLng',
+          'driverLat', 'driverLng', 'driverSpeedKmh', 'driverMotion',
+          'category', 'paymentMethod', 'offerFareKz', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidRideDispatch(incoming());
+
+      allow update: if isSignedIn() && isValidId(rideId) &&
+        !isTerminalRideStatus(existing().status) &&
+        incoming().riderUid == existing().riderUid &&
+        incoming().createdAt == existing().createdAt &&
+        isValidRideDispatch(incoming()) && (
+          // Action 1: Driver accepts an open SEARCHING ride
+          (existing().status == 'SEARCHING' &&
+           incoming().status == 'ACCEPTED' &&
+           incoming().driverUid == request.auth.uid &&
+           request.auth.uid in incoming().participantUids &&
+           incoming().diff(existing()).affectedKeys().hasOnly([
+             'driverUid', 'driverFirstName', 'participantUids', 'offerFareKz',
+             'driverLat', 'driverLng', 'driverSpeedKmh', 'driverMotion',
+             'status', 'updatedAt'
+           ])) ||
+          // Action 2: Participant updates live telemetry or progresses status
+          (request.auth.uid in existing().participantUids &&
+           incoming().diff(existing()).affectedKeys().hasOnly([
+             'driverLat', 'driverLng', 'driverSpeedKmh', 'driverMotion',
+             'offerFareKz', 'status', 'updatedAt'
+           ]))
+        );
+
+      allow delete: if false;
+
+      // Subcollection: /rides/{rideId}/messages/{messageId}
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isValidId(messageId) && request.auth.uid in existing().participantUids;
+        allow list: if isSignedIn() && request.auth.uid in existing().participantUids;
+
+        allow create: if isSignedIn() && isValidId(messageId) &&
+          incoming().keys().hasAll(['senderUid', 'senderName', 'participantUids', 'text', 'createdAt']) &&
+          incoming().keys().hasOnly(['senderUid', 'senderName', 'participantUids', 'text', 'createdAt']) &&
+          isValidRideMessage(incoming());
+
+        allow update, delete: if false;
+      }
+    }
+  }
+}

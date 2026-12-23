@@ -1,0 +1,132 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated Opahride user profile and preferences isolated per UID",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "role": { "type": "string", "enum": ["PASSAGEIRO", "MOTORISTA"] },
+        "displayName": { "type": "string" },
+        "phone": { "type": "string" },
+        "walletBalanceKz": { "type": "integer" },
+        "completedKycIds": { "type": "array", "description": "Bounded list of verified KYC item IDs" },
+        "kycStatusMap": { "type": "object", "description": "Map of KYC item ID to status string" },
+        "fatigueControlEnabled": { "type": "boolean" },
+        "onlineMinutesToday": { "type": "integer" },
+        "preferredPayment": { "type": "string", "enum": ["CARTEIRA", "MULTICAIXA", "DINHEIRO"] },
+        "ratingAvg": { "type": "number" },
+        "tripCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "role", "displayName", "createdAt", "updatedAt"]
+    },
+    "TripRecord": {
+      "title": "TripRecord",
+      "description": "Personal trip history and receipt record under /users/{userId}/trips/{tripId}",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "role": { "type": "string", "enum": ["PASSAGEIRO", "MOTORISTA"] },
+        "tripRef": { "type": "string" },
+        "pickupName": { "type": "string" },
+        "destinationName": { "type": "string" },
+        "categoryLabel": { "type": "string" },
+        "paymentLabel": { "type": "string" },
+        "grossFareKz": { "type": "integer" },
+        "commissionKz": { "type": "integer" },
+        "netDriverKz": { "type": "integer" },
+        "distanceKm": { "type": "number" },
+        "durationMin": { "type": "integer" },
+        "counterpartyName": { "type": "string" },
+        "vehicleInfo": { "type": "string" },
+        "ratingStars": { "type": "integer" },
+        "reviewComment": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "role", "tripRef", "pickupName", "destinationName", "grossFareKz", "commissionKz", "netDriverKz", "createdAt", "updatedAt"]
+    },
+    "SosIncident": {
+      "title": "SosIncident",
+      "description": "Emergency SOS event log persisted under /users/{userId}/sos_incidents/{incidentId}",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "role": { "type": "string", "enum": ["PASSAGEIRO", "MOTORISTA"] },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "actionTaken": { "type": "string" },
+        "tripRef": { "type": "string" },
+        "status": { "type": "string", "enum": ["RECORDED"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "role", "latitude", "longitude", "actionTaken", "status", "createdAt"]
+    },
+    "RideDispatch": {
+      "title": "RideDispatch",
+      "description": "Real-time ride dispatch document shared between rider and assigned driver (no phone PII)",
+      "type": "object",
+      "properties": {
+        "riderUid": { "type": "string" },
+        "driverUid": { "type": "string" },
+        "participantUids": { "type": "array" },
+        "riderFirstName": { "type": "string" },
+        "driverFirstName": { "type": "string" },
+        "pickupName": { "type": "string" },
+        "destinationName": { "type": "string" },
+        "pickupLat": { "type": "number" },
+        "pickupLng": { "type": "number" },
+        "destLat": { "type": "number" },
+        "destLng": { "type": "number" },
+        "driverLat": { "type": "number" },
+        "driverLng": { "type": "number" },
+        "driverSpeedKmh": { "type": "integer" },
+        "driverMotion": { "type": "string", "enum": ["MOVING", "TRAFFIC_STOPPED", "PARKED"] },
+        "category": { "type": "string" },
+        "paymentMethod": { "type": "string" },
+        "offerFareKz": { "type": "integer" },
+        "status": { "type": "string", "enum": ["SEARCHING", "ACCEPTED", "ARRIVED", "IN_PROGRESS", "COMPLETED", "CANCELLED"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["riderUid", "participantUids", "riderFirstName", "pickupName", "destinationName", "pickupLat", "pickupLng", "destLat", "destLng", "category", "paymentMethod", "offerFareKz", "status", "createdAt", "updatedAt"]
+    },
+    "RideMessage": {
+      "title": "RideMessage",
+      "description": "In-app chat message inside /rides/{rideId}/messages/{messageId}",
+      "type": "object",
+      "properties": {
+        "senderUid": { "type": "string" },
+        "senderName": { "type": "string" },
+        "participantUids": { "type": "array" },
+        "text": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["senderUid", "senderName", "participantUids", "text", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile, wallet balance, KYC statuses, and fatigue settings"
+    },
+    "/users/{userId}/trips/{tripId}": {
+      "schema": { "$ref": "#/entities/TripRecord" },
+      "description": "Owner-isolated trip receipts and post-trip ratings"
+    },
+    "/users/{userId}/sos_incidents/{incidentId}": {
+      "schema": { "$ref": "#/entities/SosIncident" },
+      "description": "Owner-isolated SOS incident records"
+    },
+    "/rides/{rideId}": {
+      "schema": { "$ref": "#/entities/RideDispatch" },
+      "description": "Active ride dispatch documents shared between rider and driver"
+    },
+    "/rides/{rideId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/RideMessage" },
+      "description": "In-app chat messages scoped to ride participants"
+    }
+  }
+}
