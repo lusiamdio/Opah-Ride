@@ -140,7 +140,7 @@ fun shareLiveLocation(context: Context, location: LatLng, roleLabel: String) {
         type = "text/plain"
         putExtra(
             Intent.EXTRA_TEXT,
-            "Alerta Opahride ($roleLabel): estou em Luanda nesta localização em tempo real: $link"
+            "Alerta Opahride ($roleLabel): estou nesta localização em tempo real: $link"
         )
     }
     context.startActivity(Intent.createChooser(shareIntent, "Partilhar localização"))
@@ -337,7 +337,7 @@ fun SosEmergencyDialog(
                                 color = InkBlack
                             )
                             Text(
-                                text = "Apoio imediato em Luanda",
+                                text = "Apoio imediato e partilha GPS",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MutedGray
                             )

@@ -91,8 +91,8 @@ fun LegalInfoScreen(
             }
             item {
                 LegalSectionCard(
-                    title = "4. Pagamentos e Fiscais (Angola)",
-                    body = "Nesta versão móvel, a Carteira Opahride e os registos de Multicaixa funcionam como fluxo de demonstração. Para operação comercial real, é obrigatória a integração certificada com EMIS/Multicaixa Express e facturação electrónica conforme normas da AGT."
+                    title = "4. Pagamentos e Fiscais",
+                    body = "A Carteira Opahride regista apenas saldos de viagens confirmadas na sua conta. Carregamentos digitais directos requerem integração certificada com processador de pagamentos (ex.: EMIS/Multicaixa Express) e facturação electrónica conforme as normas fiscais aplicáveis."
                 )
             }
             item {
@@ -104,7 +104,7 @@ fun LegalInfoScreen(
             item {
                 LegalSectionCard(
                     title = "6. Serviços de IA e Grounding",
-                    body = "A Oficina IA e o Radar Luanda ao Vivo utilizam modelos Gemini através do Firebase AI Logic com fontes Google Search ou Google Maps em modo mutuamente exclusivo. Verifique sempre as condições reais na estrada antes de iniciar manobras."
+                    body = "A Oficina IA e o Radar ao Vivo utilizam modelos Gemini através do Firebase AI Logic com fontes Google Search ou Google Maps em modo mutuamente exclusivo. Verifique sempre as condições reais na estrada antes de iniciar manobras."
                 )
                 Spacer(Modifier.height(20.dp))
             }

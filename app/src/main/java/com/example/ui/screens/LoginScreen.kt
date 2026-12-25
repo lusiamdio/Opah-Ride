@@ -149,7 +149,7 @@ fun LoginScreen(
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        text = "Mobilidade em Luanda, ao seu ritmo.",
+                        text = "Mobilidade segura, ao seu ritmo.",
                         style = MaterialTheme.typography.headlineMedium,
                         color = InkBlack
                     )

@@ -20,18 +20,26 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForwardIos
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.CloudDone
+import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.Policy
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.VerifiedUser
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -80,9 +88,13 @@ fun ProfileScreen(
     onRequestPhoneOtp: (String) -> Unit = {},
     onVerifyPhoneOtp: (String, String) -> Unit = { _, _ -> },
     onClearOtpState: () -> Unit = {},
+    deleteAccountState: BackendActionState = BackendActionState.Idle,
+    onDeleteAccount: () -> Unit = {},
+    onClearDeleteAccountState: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val oppositeRole = if (session.role == UserRole.PASSAGEIRO) UserRole.MOTORISTA else UserRole.PASSAGEIRO
+    var showDeleteConfirm by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = modifier
@@ -358,7 +370,83 @@ fun ProfileScreen(
                 modifier = Modifier.fillMaxWidth(),
                 testTag = "sign_out_button"
             )
+        }
+
+        item {
+            OpahridePrimaryButton(
+                text = "Eliminar conta e dados",
+                icon = Icons.Rounded.DeleteForever,
+                containerColor = StatusRedTint,
+                contentColor = StatusRed,
+                onClick = {
+                    onClearDeleteAccountState()
+                    showDeleteConfirm = true
+                },
+                modifier = Modifier.fillMaxWidth(),
+                testTag = "delete_account_button"
+            )
             Spacer(Modifier.height(16.dp))
         }
+    }
+
+    if (showDeleteConfirm) {
+        val isDeleting = deleteAccountState is BackendActionState.Loading
+        AlertDialog(
+            onDismissRequest = { if (!isDeleting) showDeleteConfirm = false },
+            containerColor = PureWhite,
+            title = {
+                Text(
+                    text = "Eliminar conta permanentemente?",
+                    color = InkBlack,
+                    style = MaterialTheme.typography.titleLarge
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Esta acção apaga o seu perfil, histórico de viagens, registos SOS, histórico de IA e a sua conta Firebase Auth. Não pode ser desfeita.",
+                        color = MutedGray,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    if (deleteAccountState is BackendActionState.Error) {
+                        Text(
+                            text = deleteAccountState.message,
+                            color = StatusRed,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    if (isDeleting) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp), color = StatusRed, strokeWidth = 2.dp)
+                            Text("A eliminar dados...", style = MaterialTheme.typography.bodySmall, color = MutedGray)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !isDeleting,
+                    onClick = onDeleteAccount,
+                    modifier = Modifier.testTag("confirm_delete_account_button")
+                ) {
+                    Text("Eliminar", color = StatusRed, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !isDeleting,
+                    onClick = {
+                        onClearDeleteAccountState()
+                        showDeleteConfirm = false
+                    }
+                ) {
+                    Text("Cancelar", color = InkBlack)
+                }
+            }
+        )
     }
 }

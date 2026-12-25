@@ -131,7 +131,8 @@ enum class GroundingMode(val labelPt: String, val badgePt: String) {
 data class GroundedSource(
     val title: String,
     val uri: String,
-    val isMapsLink: Boolean
+    val isMapsLink: Boolean,
+    val placeId: String? = null
 )
 
 data class AiChatMessage(

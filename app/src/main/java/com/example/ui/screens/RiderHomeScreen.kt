@@ -371,7 +371,7 @@ private fun IdleRiderBottomPanel(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Destinos frequentes em Luanda",
+                    text = "Destinos sugeridos",
                     style = MaterialTheme.typography.titleMedium,
                     color = InkBlack
                 )
@@ -526,7 +526,7 @@ private fun TripPlannerSheet(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = "${"%.1f".format(state.distanceKm)} km · cerca de ${state.durationMin} min em Luanda",
+                text = "${"%.1f".format(state.distanceKm)} km · cerca de ${state.durationMin} min",
                 style = MaterialTheme.typography.bodySmall,
                 color = MutedGray
             )
@@ -913,7 +913,7 @@ private fun LuandaPlacePickerDialog(
                         query = it
                         onSearchQueryChange(it)
                     },
-                    placeholder = { Text("Pesquisar rua, bairro ou local em Luanda...", color = MutedGray) },
+                    placeholder = { Text("Pesquisar rua, bairro ou cidade...", color = MutedGray) },
                     leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = OpahOrange) },
                     trailingIcon = {
                         if (isSearching) {

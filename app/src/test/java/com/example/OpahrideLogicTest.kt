@@ -106,6 +106,13 @@ class OpahrideLogicTest {
         )
         assertTrue(placeIdUrl.contains("query_place_id=ChIJ123"))
         assertTrue(placeIdUrl.contains("Belas"))
+        val titleOnlyUrl = com.example.data.ai.OficinaAiService.buildMapsGroundingUrl(
+            uri = null,
+            title = "Aeroporto Humberto Delgado",
+            placeId = null
+        )
+        assertTrue(titleOnlyUrl.contains("Aeroporto"))
+        assertEquals(false, titleOnlyUrl.contains("Luanda"))
     }
 
     @Test

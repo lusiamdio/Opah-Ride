@@ -106,6 +106,12 @@ class SessionPreferences(private val context: Context) {
         }
     }
 
+    suspend fun clearAll() {
+        context.opahrideDataStore.edit { prefs ->
+            prefs.clear()
+        }
+    }
+
     suspend fun saveKycPhotoUri(itemId: String, uri: String) {
         context.opahrideDataStore.edit { prefs ->
             prefs[stringPreferencesKey("kyc_photo_$itemId")] = uri

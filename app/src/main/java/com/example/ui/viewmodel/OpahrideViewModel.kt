@@ -20,6 +20,7 @@ import com.example.data.model.AppTab
 import com.example.data.model.DriverMotionState
 import com.example.data.model.DriverOffer
 import com.example.data.model.DriverTripStage
+import com.example.data.model.GroundedSource
 import com.example.data.model.GroundingMode
 import com.example.data.model.LuandaPlace
 import com.example.data.model.PaymentMethod
@@ -157,6 +158,9 @@ class OpahrideViewModel(application: Application) : AndroidViewModel(application
 
     private val _emailReceiptState = MutableStateFlow<BackendActionState>(BackendActionState.Idle)
     val emailReceiptState: StateFlow<BackendActionState> = _emailReceiptState.asStateFlow()
+
+    private val _deleteAccountState = MutableStateFlow<BackendActionState>(BackendActionState.Idle)
+    val deleteAccountState: StateFlow<BackendActionState> = _deleteAccountState.asStateFlow()
 
     private var boundUid: String? = null
     private var gpsObserverJob: Job? = null
@@ -976,12 +980,20 @@ class OpahrideViewModel(application: Application) : AndroidViewModel(application
         val mode = explicitMode ?: _groundingMode.value
         _groundingMode.value = mode
         val userLoc = activeAiLocation()
+        val recentHistory = aiMessages.value
 
         viewModelScope.launch {
             aiMessageDao.insert(AiMessageEntity(isUser = true, text = trimmed, groundingMode = mode.name, sourcesJson = "[]", timestampMs = System.currentTimeMillis()))
             _aiUiState.value = AiUiState.Loading
             try {
-                val result = aiService.askStream(trimmed, mode, userLoc) { partial -> _aiUiState.value = AiUiState.Streaming(partial, mode) }
+                val result = aiService.askStream(
+                    prompt = trimmed,
+                    mode = mode,
+                    userLocation = userLoc,
+                    history = recentHistory
+                ) { partial ->
+                    _aiUiState.value = AiUiState.Streaming(partial, mode)
+                }
                 val entity = AiMessageEntity(isUser = false, text = result.text, groundingMode = result.mode.name, sourcesJson = AiMessageEntity.encodeSources(result.sources), timestampMs = System.currentTimeMillis())
                 aiMessageDao.insert(entity)
                 _aiUiState.value = AiUiState.Success(entity.toDomain())
@@ -996,13 +1008,70 @@ class OpahrideViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun refreshRadarLuanda(focusZone: String = "Talatona, Mutamba e Marginal") {
+    fun selectAiPlaceAsDestination(source: GroundedSource) {
+        if (!mapsApi.hasValidKey) {
+            _aiUiState.value = AiUiState.Error("Adicione sep_api_key nos Segredos para definir destinos no mapa.")
+            return
+        }
+        val userLoc = activeAiLocation()
+        viewModelScope.launch {
+            _placesSearchLoading.value = true
+            try {
+                val resolved = if (!source.placeId.isNullOrBlank()) {
+                    mapsApi.fetchPlaceDetails(
+                        PlacePrediction(
+                            placeId = source.placeId,
+                            primaryText = source.title,
+                            secondaryText = ""
+                        )
+                    )
+                } else {
+                    mapsApi.searchPlaces(source.title, userLoc).fold(
+                        onSuccess = { list ->
+                            val first = list.firstOrNull()
+                            if (first != null) {
+                                mapsApi.fetchPlaceDetails(first)
+                            } else {
+                                Result.failure(IllegalStateException("Não foi possível localizar '${source.title}' no Google Maps."))
+                            }
+                        },
+                        onFailure = { Result.failure(it) }
+                    )
+                }
+                resolved.onSuccess { place ->
+                    setDestination(place)
+                    _selectedTab.value = AppTab.MAPA
+                    openTripPlanner()
+                }.onFailure { err ->
+                    _aiUiState.value = AiUiState.Error(err.message ?: "Não foi possível abrir o local no mapa.")
+                }
+            } finally {
+                _placesSearchLoading.value = false
+            }
+        }
+    }
+
+    fun refreshRadarLuanda(focusZone: String? = null) {
         val mode = _groundingMode.value
         val userLoc = activeAiLocation()
+        val zoneLabel = focusZone?.takeIf { it.isNotBlank() }
+            ?: _riderState.value.pickup.zone.takeIf { it.isNotBlank() && it != "GPS" }
+            ?: "zona actual"
         viewModelScope.launch {
             _radarUiState.value = RadarUiState.Loading
             try {
-                val result = aiService.fetchRadarSnapshot(mode, focusZone, userLoc)
+                val result = aiService.fetchRadarSnapshot(
+                    mode = mode,
+                    focusZone = zoneLabel,
+                    userLocation = userLoc
+                ) { partial ->
+                    _radarUiState.value = RadarUiState.Ready(
+                        summary = partial,
+                        mode = mode,
+                        sources = emptyList(),
+                        updatedLabel = "A receber dados · ${mode.badgePt}"
+                    )
+                }
                 _radarUiState.value = RadarUiState.Ready(
                     summary = result.text,
                     mode = result.mode,
@@ -1086,6 +1155,35 @@ class OpahrideViewModel(application: Application) : AndroidViewModel(application
 
     fun clearEmailReceiptState() {
         _emailReceiptState.value = BackendActionState.Idle
+    }
+
+    fun deleteAccount(context: Context, onDeleted: () -> Unit) {
+        viewModelScope.launch {
+            _deleteAccountState.value = BackendActionState.Loading
+            stopDriverGpsService(context)
+            clearCloudListeners()
+            firestoreRepo.deleteAccountDataAndAuth()
+                .onSuccess {
+                    tripDao.clearAll()
+                    walletDao.clearAll()
+                    aiMessageDao.clearAll()
+                    prefs.clearAll()
+                    boundUid = null
+                    _phoneVerified.value = false
+                    _verifiedPhone.value = ""
+                    _deleteAccountState.value = BackendActionState.Success("Conta eliminada com sucesso.")
+                    onDeleted()
+                }
+                .onFailure { err ->
+                    _deleteAccountState.value = BackendActionState.Error(
+                        err.message ?: "Não foi possível eliminar a conta. Tente novamente."
+                    )
+                }
+        }
+    }
+
+    fun clearDeleteAccountState() {
+        _deleteAccountState.value = BackendActionState.Idle
     }
 
     override fun onCleared() {

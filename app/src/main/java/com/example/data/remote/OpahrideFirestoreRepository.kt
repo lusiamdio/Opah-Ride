@@ -535,6 +535,36 @@ class OpahrideFirestoreRepository(private val db: FirebaseFirestore) {
         }
     }
 
+    suspend fun deleteAccountDataAndAuth(): Result<Unit> {
+        val user = auth.currentUser ?: return Result.failure(IllegalStateException("Sem sessão iniciada."))
+        val uid = user.uid
+        return try {
+            val userDoc = db.collection("users").document(uid)
+            val subCollections = listOf("trips", "sos_incidents")
+            for (sub in subCollections) {
+                while (true) {
+                    val snap = userDoc.collection(sub).limit(200).get().await()
+                    if (snap.isEmpty) break
+                    val batch = db.batch()
+                    snap.documents.forEach { batch.delete(it.reference) }
+                    batch.commit().await()
+                }
+            }
+            userDoc.delete().await()
+            user.delete().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: com.google.firebase.auth.FirebaseAuthRecentLoginRequiredException) {
+            Result.failure(
+                IllegalStateException("Por segurança, termine sessão e volte a entrar com Google antes de eliminar a conta.")
+            )
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, "users/$uid")
+            Result.failure(e)
+        }
+    }
+
     private fun unwrapAndLog(error: Throwable, op: OperationType, path: String, expectedUid: String) {
         val firestoreError = generateSequence(error) { it.cause }
             .filterIsInstance<FirebaseFirestoreException>()

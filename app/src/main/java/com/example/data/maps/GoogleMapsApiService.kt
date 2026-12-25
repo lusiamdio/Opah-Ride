@@ -78,7 +78,7 @@ class GoogleMapsApiService(
                             placeId = item.optString("place_id"),
                             primaryText = formatting?.optString("main_text")
                                 ?: item.optString("description"),
-                            secondaryText = formatting?.optString("secondary_text") ?: "Luanda, Angola"
+                            secondaryText = formatting?.optString("secondary_text") ?: ""
                         )
                     }
                 } else {
@@ -113,7 +113,7 @@ class GoogleMapsApiService(
                     LuandaPlace(
                         id = prediction.placeId,
                         name = name,
-                        zone = prediction.secondaryText.ifBlank { "Luanda" },
+                        zone = prediction.secondaryText.ifBlank { "Localização" },
                         address = result.optString("formatted_address", prediction.secondaryText),
                         latLng = LatLng(lat, lng),
                         coveredStopName = "Paragem Coberta · $name"

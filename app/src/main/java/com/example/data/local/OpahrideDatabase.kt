@@ -108,7 +108,8 @@ data class AiMessageEntity(
                 GroundedSource(
                     title = obj.optString("title", "Fonte"),
                     uri = obj.optString("uri", ""),
-                    isMapsLink = obj.optBoolean("isMapsLink", false)
+                    isMapsLink = obj.optBoolean("isMapsLink", false),
+                    placeId = obj.optString("placeId").takeIf { it.isNotBlank() }
                 )
             }
         }.getOrDefault(emptyList())
@@ -133,6 +134,9 @@ data class AiMessageEntity(
                         put("title", src.title)
                         put("uri", src.uri)
                         put("isMapsLink", src.isMapsLink)
+                        if (!src.placeId.isNullOrBlank()) {
+                            put("placeId", src.placeId)
+                        }
                     }
                 )
             }
@@ -154,6 +158,9 @@ interface TripDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(trips: List<TripEntity>)
+
+    @Query("DELETE FROM trips")
+    suspend fun clearAll()
 }
 
 @Dao
@@ -169,6 +176,9 @@ interface WalletDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(txs: List<WalletTxEntity>)
+
+    @Query("DELETE FROM wallet_transactions")
+    suspend fun clearAll()
 }
 
 @Dao

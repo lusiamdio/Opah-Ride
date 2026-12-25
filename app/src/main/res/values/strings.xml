@@ -2,8 +2,8 @@
     <string name="app_name">Opahride</string>
     <string name="role_rider">Passageiro</string>
     <string name="role_driver">Motorista</string>
-    <string name="login_headline">Mobilidade em Luanda, ao seu ritmo.</string>
-    <string name="login_subtitle">Entre com o seu número angolano para continuar.</string>
+    <string name="login_headline">Mobilidade segura, ao seu ritmo.</string>
+    <string name="login_subtitle">Entre com Google para sincronizar viagens e segurança.</string>
     <string name="phone_label">Número de telemóvel</string>
     <string name="pin_label">Código PIN (OTP)</string>
     <string name="btn_send_otp">Enviar código OTP</string>
@@ -19,7 +19,7 @@
     <string name="recenter_gps">Centrar no GPS</string>
     <string name="where_to_hint">Para onde vamos hoje?</string>
     <string name="pickup_hint">Local de recolha</string>
-    <string name="radar_title">Radar Luanda ao Vivo</string>
+    <string name="radar_title">Radar ao Vivo</string>
     <string name="search_grounding">Pesquisa Google</string>
     <string name="maps_grounding">Google Maps</string>
     <string name="commission_note">Comissão transparente de 12%</string>

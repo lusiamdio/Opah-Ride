@@ -88,6 +88,7 @@ fun MainScaffold(
     val phoneVerified by viewModel.phoneVerified.collectAsStateWithLifecycle()
     val verifiedPhone by viewModel.verifiedPhone.collectAsStateWithLifecycle()
     val otpSentToMasked by viewModel.otpSentToMasked.collectAsStateWithLifecycle()
+    val deleteAccountState by viewModel.deleteAccountState.collectAsStateWithLifecycle()
     val otpActionState by viewModel.otpActionState.collectAsStateWithLifecycle()
     val emailReceiptState by viewModel.emailReceiptState.collectAsStateWithLifecycle()
     val currentUserEmail = remember { Firebase.auth.currentUser?.email.orEmpty() }
@@ -248,10 +249,12 @@ fun MainScaffold(
                                 aiUiState = aiUiState,
                                 radarUiState = radarUiState,
                                 messages = aiMessages,
+                                canSetDestination = session.role == UserRole.PASSAGEIRO && viewModel.hasMapsApiKey,
                                 onSelectGroundingMode = viewModel::setGroundingMode,
                                 onSendPrompt = { viewModel.sendAiPrompt(it) },
                                 onRefreshRadar = { viewModel.refreshRadarLuanda() },
-                                onClearHistory = viewModel::clearAiHistory
+                                onClearHistory = viewModel::clearAiHistory,
+                                onUsePlaceAsDestination = viewModel::selectAiPlaceAsDestination
                             )
                         }
 
@@ -292,7 +295,15 @@ fun MainScaffold(
                                 otpActionState = otpActionState,
                                 onRequestPhoneOtp = viewModel::requestPhoneOtp,
                                 onVerifyPhoneOtp = viewModel::confirmPhoneOtp,
-                                onClearOtpState = viewModel::clearOtpActionState
+                                onClearOtpState = viewModel::clearOtpActionState,
+                                deleteAccountState = deleteAccountState,
+                                onDeleteAccount = {
+                                    val cm = credentialManager ?: CredentialManager.create(context)
+                                    viewModel.deleteAccount(context) {
+                                        signOutGoogle(cm, scope)
+                                    }
+                                },
+                                onClearDeleteAccountState = viewModel::clearDeleteAccountState
                             )
                         }
                     }

@@ -2,6 +2,7 @@ package com.example.data.ai
 
 import android.util.Log
 import com.example.data.local.OpahrideGeoUtils
+import com.example.data.model.AiChatMessage
 import com.example.data.model.GroundedSource
 import com.example.data.model.GroundingMode
 import com.google.android.gms.maps.model.LatLng as MapsLatLng
@@ -57,22 +58,22 @@ class OficinaAiService {
 
     private val systemPromptSearch: Content = content {
         text(
-            "És a Oficina IA da Opahride em Luanda, Angola. " +
-                "Responde SEMPRE em português de Angola (pt-AO), de forma clara, directa e útil. " +
+            "És a Oficina IA da Opahride. " +
+                "Responde SEMPRE em português (pt-AO), de forma clara, directa e útil. " +
                 "Neste modo estás ligado EXCLUSIVAMENTE à Pesquisa Google para consultar trânsito em tempo real, " +
-                "obras nas vias (Samba, Talatona, Marginal, Via Expressa, Mutamba), meteorologia em Luanda, " +
-                "estado de voos no Aeroporto 4 de Fevereiro e eventos locais. Apresenta factos objectivos em tópicos curtos."
+                "obras nas vias, meteorologia, estado de voos e eventos locais na zona actual do utilizador. " +
+                "Apresenta factos objectivos em tópicos curtos."
         )
     }
 
     private val systemPromptMaps: Content = content {
         text(
-            "És a Oficina IA da Opahride em Luanda, Angola. " +
-                "Responde SEMPRE em português de Angola (pt-AO), de forma clara e prática. " +
-                "Neste modo estás ligado EXCLUSIVAMENTE ao Google Maps para recomendar postos de combustível verificados, " +
-                "restaurantes, cafés e paragens seguras de recolha (Paragem Coberta) em Luanda " +
-                "(Talatona, Mutamba, Ilha do Cabo, Maianga, Benfica, Aeroporto 4 de Fevereiro). " +
-                "Inclui o bairro, ponto de referência e motivo de segurança/conveniência."
+            "És a Oficina IA da Opahride. " +
+                "Responde SEMPRE em português (pt-AO), de forma clara e prática. " +
+                "Neste modo estás ligado EXCLUSIVAMENTE ao Google Maps para recomendar locais verificados perto " +
+                "da localização actual do utilizador: postos de combustível, restaurantes, cafés, hospitais, " +
+                "aeroportos e pontos seguros de recolha (Paragem Coberta). " +
+                "Inclui a zona, ponto de referência e motivo de segurança/conveniência."
         )
     }
 
@@ -188,13 +189,21 @@ class OficinaAiService {
         prompt: String,
         mode: GroundingMode,
         userLocation: MapsLatLng = OpahrideGeoUtils.LUANDA_CENTER,
+        history: List<AiChatMessage> = emptyList(),
         onPartialText: (String) -> Unit
     ): GroundedAiResult = runWithFallback(mode, userLocation) { model ->
         val buffer = StringBuilder()
         val sourcesMap = linkedMapOf<String, GroundedSource>()
         val queriesSet = linkedSetOf<String>()
+        val chatHistory = buildChatHistory(history, mode)
 
-        model.generateContentStream(prompt).collect { chunk ->
+        val stream = if (chatHistory.isNotEmpty()) {
+            model.startChat(history = chatHistory).sendMessageStream(prompt)
+        } else {
+            model.generateContentStream(prompt)
+        }
+
+        stream.collect { chunk ->
             val delta = chunk.text
             if (!delta.isNullOrEmpty()) {
                 buffer.append(delta)
@@ -211,10 +220,11 @@ class OficinaAiService {
                 // 1. Native Google Maps grounding chunk (uri, title, placeId)
                 val mapsChunk = gChunk.maps
                 if (mapsChunk != null) {
+                    val cleanPlaceId = mapsChunk.placeId?.trim()?.takeIf { it.isNotEmpty() }
                     val resolvedUri = buildMapsGroundingUrl(
                         uri = mapsChunk.uri,
                         title = mapsChunk.title,
-                        placeId = mapsChunk.placeId
+                        placeId = cleanPlaceId
                     )
                     if (resolvedUri.isNotBlank()) {
                         sourcesMap.putIfAbsent(
@@ -222,7 +232,8 @@ class OficinaAiService {
                             GroundedSource(
                                 title = mapsChunk.title?.takeIf { it.isNotBlank() } ?: "Abrir no Google Maps",
                                 uri = resolvedUri,
-                                isMapsLink = true
+                                isMapsLink = true,
+                                placeId = cleanPlaceId
                             )
                         )
                     }
@@ -264,20 +275,38 @@ class OficinaAiService {
     suspend fun fetchRadarSnapshot(
         mode: GroundingMode,
         focusZone: String,
-        userLocation: MapsLatLng = OpahrideGeoUtils.LUANDA_CENTER
+        userLocation: MapsLatLng = OpahrideGeoUtils.LUANDA_CENTER,
+        onPartialText: (String) -> Unit = {}
     ): GroundedAiResult {
+        val coordLabel = "%.4f, %.4f".format(userLocation.latitude, userLocation.longitude)
         val prompt = when (mode) {
             GroundingMode.GOOGLE_SEARCH ->
-                "Dá um resumo muito curto (máximo 3 frases/tópicos) do estado actual de trânsito, obras, meteorologia ou alertas em Luanda, Angola (foco: $focusZone)."
+                "Dá um resumo muito curto (máximo 3 tópicos) do estado actual de trânsito, obras, meteorologia ou alertas para a zona de $focusZone (coordenadas aproximadas: $coordLabel)."
             GroundingMode.GOOGLE_MAPS ->
-                "Indica 3 locais verificados em Luanda (foco: $focusZone) úteis para passageiros e motoristas Opahride agora: 1 posto de combustível, 1 paragem segura de recolha e 1 restaurante/café."
+                "Indica 3 locais verificados perto das coordenadas $coordLabel (zona: $focusZone) úteis para passageiros e motoristas Opahride agora: 1 posto de combustível, 1 ponto seguro de recolha e 1 restaurante/café."
         }
         return askStream(
             prompt = prompt,
             mode = mode,
             userLocation = userLocation,
-            onPartialText = {}
+            history = emptyList(),
+            onPartialText = onPartialText
         )
+    }
+
+    private fun buildChatHistory(
+        history: List<AiChatMessage>,
+        mode: GroundingMode
+    ): List<Content> {
+        val filtered = history
+            .filter { it.groundingMode == mode && it.text.isNotBlank() }
+            .takeLast(10)
+            .dropWhile { !it.isUser }
+        return filtered.map { msg ->
+            content(role = if (msg.isUser) "user" else "model") {
+                text(msg.text)
+            }
+        }
     }
 
     companion object {
@@ -288,11 +317,11 @@ class OficinaAiService {
             val cleanTitle = title?.trim().orEmpty()
             return when {
                 cleanPlaceId.isNotEmpty() -> {
-                    val encodedName = URLEncoder.encode(cleanTitle.ifEmpty { "Luanda" }, "UTF-8")
+                    val encodedName = URLEncoder.encode(cleanTitle.ifEmpty { "Local" }, "UTF-8")
                     "https://www.google.com/maps/search/?api=1&query=$encodedName&query_place_id=$cleanPlaceId"
                 }
                 cleanTitle.isNotEmpty() -> {
-                    val encoded = URLEncoder.encode("$cleanTitle, Luanda, Angola", "UTF-8")
+                    val encoded = URLEncoder.encode(cleanTitle, "UTF-8")
                     "https://www.google.com/maps/search/?api=1&query=$encoded"
                 }
                 else -> ""

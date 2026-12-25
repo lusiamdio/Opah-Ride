@@ -165,7 +165,7 @@ service cloud.firestore {
           'updatedAt'
         ]);
 
-      allow delete: if false;
+      allow delete: if isOwner(userId) && isValidId(userId);
 
       // Subcollection: /users/{userId}/trips/{tripId}
       match /trips/{tripId} {
@@ -191,7 +191,7 @@ service cloud.firestore {
           incoming().createdAt == existing().createdAt &&
           incoming().diff(existing()).affectedKeys().hasOnly(['ratingStars', 'reviewComment', 'updatedAt']);
 
-        allow delete: if false;
+        allow delete: if isOwner(userId) && isValidId(tripId);
       }
 
       // Subcollection: /users/{userId}/sos_incidents/{incidentId} (append-only)
@@ -204,7 +204,8 @@ service cloud.firestore {
           incoming().keys().hasOnly(['userId', 'role', 'latitude', 'longitude', 'actionTaken', 'tripRef', 'status', 'createdAt']) &&
           isValidSosIncident(incoming(), userId);
 
-        allow update, delete: if false;
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(incidentId);
       }
     }
 

@@ -28,6 +28,7 @@ import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Refresh
@@ -76,10 +77,12 @@ fun OficinaAiScreen(
     aiUiState: AiUiState,
     radarUiState: RadarUiState,
     messages: List<AiChatMessage>,
+    canSetDestination: Boolean = false,
     onSelectGroundingMode: (GroundingMode) -> Unit,
     onSendPrompt: (String) -> Unit,
     onRefreshRadar: () -> Unit,
     onClearHistory: () -> Unit,
+    onUsePlaceAsDestination: (GroundedSource) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -87,18 +90,18 @@ fun OficinaAiScreen(
     val listState = rememberLazyListState()
 
     val searchPrompts = listOf(
-        "Trânsito agora na Samba e Talatona",
-        "Obras e desvios em Luanda hoje",
-        "Meteorologia em Luanda",
-        "Voos no Aeroporto 4 de Fevereiro",
-        "Eventos hoje na Ilha do Cabo"
+        "Trânsito agora na minha zona",
+        "Obras e desvios perto de mim hoje",
+        "Meteorologia actual",
+        "Voos no aeroporto mais próximo",
+        "Eventos hoje perto de mim"
     )
     val mapsPrompts = listOf(
-        "Postos de combustível em Talatona",
-        "Restaurantes na Ilha do Cabo",
-        "Paragens seguras na Mutamba",
-        "Cafés perto da Maianga",
-        "Pontos de recolha no Benfica"
+        "Postos de combustível perto de mim",
+        "Restaurantes abertos agora",
+        "Paragens seguras de recolha",
+        "Cafés perto da minha localização",
+        "Hospitais ou farmácias 24h"
     )
     val activeChips = if (groundingMode == GroundingMode.GOOGLE_SEARCH) searchPrompts else mapsPrompts
 
@@ -135,7 +138,7 @@ fun OficinaAiScreen(
                         color = InkBlack
                     )
                     Text(
-                        text = "Assistente Gemini com fontes ao vivo em Luanda",
+                        text = "Assistente Gemini com fontes ao vivo",
                         style = MaterialTheme.typography.bodySmall,
                         color = MutedGray
                     )
@@ -154,7 +157,7 @@ fun OficinaAiScreen(
             )
         }
 
-        // Scrollable body: Radar Luanda ao Vivo + Chat messages
+        // Scrollable body: Radar ao Vivo + Chat messages
         LazyColumn(
             state = listState,
             modifier = Modifier
@@ -167,8 +170,10 @@ fun OficinaAiScreen(
                 RadarLuandaCard(
                     mode = groundingMode,
                     radarState = radarUiState,
+                    canSetDestination = canSetDestination,
                     onRefresh = onRefreshRadar,
-                    onOpenSource = { openExternalUrl(context, it.uri) }
+                    onOpenSource = { openExternalUrl(context, it.uri) },
+                    onUsePlaceAsDestination = onUsePlaceAsDestination
                 )
             }
 
@@ -231,9 +236,9 @@ fun OficinaAiScreen(
                             )
                             Text(
                                 text = if (groundingMode == GroundingMode.GOOGLE_SEARCH) {
-                                    "Pergunte sobre trânsito na Samba, obras, tempo, voos ou eventos em Luanda."
+                                    "Pergunte sobre trânsito, obras, meteorologia, voos ou eventos perto da sua localização."
                                 } else {
-                                    "Encontre postos de combustível, restaurantes e paragens seguras com ligações directas ao Google Maps."
+                                    "Encontre postos, restaurantes e pontos seguros com Google Maps e defina o destino num toque."
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MutedGray
@@ -246,7 +251,9 @@ fun OficinaAiScreen(
             items(messages, key = { "${it.id}_${it.timestampMs}" }) { msg ->
                 AiMessageBubble(
                     message = msg,
-                    onOpenSource = { openExternalUrl(context, it.uri) }
+                    canSetDestination = canSetDestination,
+                    onOpenSource = { openExternalUrl(context, it.uri) },
+                    onUsePlaceAsDestination = onUsePlaceAsDestination
                 )
             }
 
@@ -386,8 +393,10 @@ fun OficinaAiScreen(
 private fun RadarLuandaCard(
     mode: GroundingMode,
     radarState: RadarUiState,
+    canSetDestination: Boolean,
     onRefresh: () -> Unit,
-    onOpenSource: (GroundedSource) -> Unit
+    onOpenSource: (GroundedSource) -> Unit,
+    onUsePlaceAsDestination: (GroundedSource) -> Unit
 ) {
     Surface(
         shape = RoundedCornerShape(22.dp),
@@ -411,7 +420,7 @@ private fun RadarLuandaCard(
                 ) {
                     Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = OpahOrange, modifier = Modifier.size(20.dp))
                     Column {
-                        Text("Radar Luanda ao Vivo", style = MaterialTheme.typography.titleMedium, color = InkBlack)
+                        Text("Radar ao Vivo", style = MaterialTheme.typography.titleMedium, color = InkBlack)
                         Text("Fonte activa: ${mode.labelPt}", style = MaterialTheme.typography.labelSmall, color = OpahOrange)
                     }
                 }
@@ -435,14 +444,14 @@ private fun RadarLuandaCard(
             when (radarState) {
                 RadarUiState.Idle -> {
                     Text(
-                        text = "Toque em actualizar para obter um resumo ao vivo de Luanda via ${mode.labelPt}.",
+                        text = "Toque em actualizar para obter um resumo ao vivo da sua zona via ${mode.labelPt}.",
                         style = MaterialTheme.typography.bodySmall,
                         color = InkBlack.copy(alpha = 0.8f)
                     )
                 }
                 RadarUiState.Loading -> {
                     Text(
-                        text = "A analisar dados em tempo real em Luanda...",
+                        text = "A analisar dados em tempo real...",
                         style = MaterialTheme.typography.bodySmall,
                         color = MutedGray
                     )
@@ -463,7 +472,12 @@ private fun RadarLuandaCard(
                         )
                     }
                     if (radarState.sources.isNotEmpty()) {
-                        SourceChipsRow(sources = radarState.sources, onOpenSource = onOpenSource)
+                        SourceChipsRow(
+                            sources = radarState.sources,
+                            canSetDestination = canSetDestination,
+                            onOpenSource = onOpenSource,
+                            onUsePlaceAsDestination = onUsePlaceAsDestination
+                        )
                     }
                 }
                 is RadarUiState.Error -> {
@@ -481,7 +495,9 @@ private fun RadarLuandaCard(
 @Composable
 private fun AiMessageBubble(
     message: AiChatMessage,
-    onOpenSource: (GroundedSource) -> Unit
+    canSetDestination: Boolean = false,
+    onOpenSource: (GroundedSource) -> Unit,
+    onUsePlaceAsDestination: (GroundedSource) -> Unit = {}
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -534,7 +550,12 @@ private fun AiMessageBubble(
         }
 
         if (!message.isUser && message.sources.isNotEmpty()) {
-            SourceChipsRow(sources = message.sources, onOpenSource = onOpenSource)
+            SourceChipsRow(
+                sources = message.sources,
+                canSetDestination = canSetDestination,
+                onOpenSource = onOpenSource,
+                onUsePlaceAsDestination = onUsePlaceAsDestination
+            )
         }
     }
 }
@@ -542,40 +563,110 @@ private fun AiMessageBubble(
 @Composable
 private fun SourceChipsRow(
     sources: List<GroundedSource>,
-    onOpenSource: (GroundedSource) -> Unit
+    canSetDestination: Boolean,
+    onOpenSource: (GroundedSource) -> Unit,
+    onUsePlaceAsDestination: (GroundedSource) -> Unit
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        sources.take(5).forEach { src ->
-            Surface(
-                onClick = { onOpenSource(src) },
-                shape = CircleShape,
-                color = PureWhite,
-                shadowElevation = 2.dp,
-                modifier = Modifier.heightIn(min = 48.dp)
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+        sources.take(6).forEach { src ->
+            if (src.isMapsLink && canSetDestination) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = PureWhite,
+                    shadowElevation = 2.dp
                 ) {
-                    Icon(
-                        imageVector = if (src.isMapsLink) Icons.Rounded.Map else Icons.AutoMirrored.Rounded.OpenInNew,
-                        contentDescription = null,
-                        tint = OpahOrange,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Text(
-                        text = src.title.take(26),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = InkBlack,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Surface(
+                            onClick = { onOpenSource(src) },
+                            shape = RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp),
+                            color = PureWhite,
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Map,
+                                    contentDescription = "Abrir no Google Maps",
+                                    tint = OpahOrange,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Text(
+                                    text = src.title.take(22),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = InkBlack,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                        Surface(
+                            onClick = { onUsePlaceAsDestination(src) },
+                            shape = RoundedCornerShape(topEnd = 16.dp, bottomEnd = 16.dp),
+                            color = OpahOrangeTint,
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("ai_set_destination_button")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Flag,
+                                    contentDescription = "Definir como destino",
+                                    tint = OpahOrange,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = "Ir",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = OpahOrange,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
+            } else {
+                Surface(
+                    onClick = { onOpenSource(src) },
+                    shape = CircleShape,
+                    color = PureWhite,
+                    shadowElevation = 2.dp,
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (src.isMapsLink) Icons.Rounded.Map else Icons.AutoMirrored.Rounded.OpenInNew,
+                            contentDescription = null,
+                            tint = OpahOrange,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = src.title.take(26),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = InkBlack,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
         }
